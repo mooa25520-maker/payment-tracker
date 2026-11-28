@@ -32,7 +32,7 @@ export default function Students() {
   return <div className="space-y-3">
     <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2">
       <span className="text-xs font-semibold text-slate-600 sm:text-sm">Payment month</span>
-      <input aria-label="Payment month" className="ml-auto min-h-9 rounded-lg border border-slate-200 px-2 text-sm font-semibold text-slate-800" type="month" value={selectedMonth} max={curKey} onChange={e => e.target.value && setSelectedMonth(e.target.value)} />
+      <input aria-label="Payment month" className="ml-auto min-h-9 rounded-lg border border-slate-200 px-2 text-sm font-semibold text-slate-800" type="month" value={selectedMonth} onChange={e => e.target.value && setSelectedMonth(e.target.value)} />
     </div>
     <div className="flex gap-2"><input className={inp + ' !mt-0 flex-1'} placeholder="Search name or phone" value={q} onChange={e => setQ(e.target.value)} /><Btn v="solid" onClick={() => setForm({})}>+ Add</Btn></div>
     <div className="flex gap-2 flex-wrap">
