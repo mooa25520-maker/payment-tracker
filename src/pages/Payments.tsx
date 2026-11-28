@@ -5,9 +5,21 @@ import { statusOf } from '../lib/payment-status';
 import { summarize } from '../lib/calculations';
 import { Badge } from '../components/ui';
 export function useMonthRecs(viewKey: string) {
-  const { db } = useApp();
+  const { db, curKey } = useApp();
   const byId = Object.fromEntries(db.students.map(s => [s.id, s]));
-  return db.payments.filter(p => p.key === viewKey && byId[p.studentId]).map(p => ({ p, name: byId[p.studentId].name, group: groupOf(byId[p.studentId]) }));
+  const real = db.payments.filter(p => p.key === viewKey && byId[p.studentId]).map(p => ({ p, name: byId[p.studentId].name, group: groupOf(byId[p.studentId]) }));
+  if (viewKey <= curKey) return real;
+
+  const realStudentIds = new Set(real.map(r => r.p.studentId));
+  const [year, month] = viewKey.split('-').map(Number);
+  const future = db.students
+    .filter(s => s.active && viewKey >= (s.from > s.start ? s.from : s.start) && !realStudentIds.has(s.id))
+    .map(s => ({
+      p: { id: `future-${s.id}-${viewKey}`, studentId: s.id, key: viewKey, year, month, amount: s.fee, isPaid: false, paidDate: null },
+      name: s.name,
+      group: groupOf(s),
+    }));
+  return [...real, ...future];
 }
 export default function Payments({ viewKey, nav }: { viewKey: string; nav: ReactNode }) {
   const { now } = useApp();

@@ -13,7 +13,7 @@ export default function Dashboard({ viewKey, nav }: { viewKey: string; nav: Reac
   const { groups, all } = summarize(recs);
   const pct = all.expected ? Math.round(all.collected / all.expected * 100) : 0;
   const stats = [
-    ['Active students', db.students.filter(s => s.active).length, Users],
+    ['All students', db.students.length, Users],
     ['Paid', all.paid, UserCheck],
     ['Unpaid', all.unpaid, UserX],
   ] as const;
