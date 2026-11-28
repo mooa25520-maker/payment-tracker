@@ -29,6 +29,13 @@ export const Confirm = ({ title, text, action, danger, onYes, onNo }: { title: s
 export const MonthNav = ({ viewKey, setViewKey, curKey, minKey, shift }: { viewKey: string; setViewKey: (k: string) => void; curKey: string; minKey: string; shift: (k: string, n: number) => string }) =>
   <div className="flex w-fit items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
     <Button variant="ghost" size="icon" className="h-9 w-9" disabled={viewKey <= minKey} onClick={() => setViewKey(shift(viewKey, -1))} aria-label="Previous month">‹</Button>
-    <div className="min-w-[8.5rem] text-center text-xs font-semibold text-slate-800 sm:min-w-[10.5rem] sm:text-sm">{new Date(+viewKey.slice(0, 4), +viewKey.slice(5) - 1).toLocaleString('en', { month: 'long', year: 'numeric' })}</div>
-    <Button variant="ghost" size="icon" className="h-9 w-9" disabled={viewKey >= curKey} onClick={() => setViewKey(shift(viewKey, 1))} aria-label="Next month">›</Button>
+    <input
+      aria-label="Dashboard month"
+      type="month"
+      value={viewKey}
+      min={minKey}
+      onChange={e => e.target.value && setViewKey(e.target.value)}
+      className="min-h-9 w-[8.5rem] rounded-lg border-0 bg-transparent px-2 text-center text-xs font-semibold text-slate-800 outline-none sm:w-[10.5rem] sm:text-sm"
+    />
+    <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => setViewKey(shift(viewKey, 1))} aria-label="Next month">›</Button>
   </div>;
