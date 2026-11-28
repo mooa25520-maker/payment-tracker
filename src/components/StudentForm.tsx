@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Student } from '../types';
 import { feeFor } from '../config/pricing';
 import { Btn, Modal, inp } from './ui';
+import { useApp } from '../context/AppContext';
 const schema = z.object({
   name: z.string().trim().min(2, 'Enter the student name.'),
   phone: z.string().refine(v => /^\d{8,15}$/.test(v.replace(/[\s\-+()]/g, '')), 'Enter a valid phone number.'),
@@ -12,6 +13,7 @@ const schema = z.object({
 type F = z.infer<typeof schema>;
 export type StudentInput = F & { fee: number };
 export default function StudentForm({ student, onSave, onClose }: { student: Student | null; onSave: (v: StudentInput) => void; onClose: () => void }) {
+  const { db } = useApp();
   const { register, handleSubmit, watch, formState: { errors } } = useForm<F>({ resolver: zodResolver(schema), defaultValues: student ?? { name: '', phone: '', level: 'first', category: 'general' } });
   const level = watch('level'); const category = level === 'first' ? 'general' : watch('category');
   const fee = feeFor(level, category);
@@ -41,10 +43,15 @@ export default function StudentForm({ student, onSave, onClose }: { student: Stu
           <option value="private">Private</option>
         </select>
       </label>}
-      <div className="flex items-center justify-between rounded-xl border border-teal-100 bg-teal-50 px-3.5 py-3">
-        <span className="text-sm font-medium text-teal-800">Monthly fee</span>
-        <b className="text-base text-teal-950">{fee} EGP</b>
-      </div>
+      {student && <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
+        <div className="mb-2 text-sm font-semibold text-slate-700">Paid months</div>
+        {(() => {
+          const paidMonths = db.payments.filter(p => p.studentId === student.id && p.isPaid).sort((a, b) => b.key.localeCompare(a.key));
+          return paidMonths.length
+            ? <div className="flex flex-wrap gap-1.5">{paidMonths.map(p => <span key={p.id} className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">{new Date(p.year, p.month - 1).toLocaleString('en', { month: 'short', year: 'numeric' })}</span>)}</div>
+            : <p className="text-xs text-slate-500">No paid months yet</p>;
+        })()}
+      </div>}
       <div className="grid grid-cols-2 gap-2 pt-1">
         <Btn type="button" className="h-11" onClick={onClose}>Cancel</Btn>
         <Btn v="solid" type="submit" className="h-11">{student ? 'Save changes' : 'Add student'}</Btn>

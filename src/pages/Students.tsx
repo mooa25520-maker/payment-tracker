@@ -10,18 +10,30 @@ type Ask = { t: string; x: string; a: string; danger?: boolean; f: () => void };
 export default function Students() {
   const { db, now, curKey, update, toast } = useApp();
   const [q, setQ] = useState(''), [lvl, setLvl] = useState('all'), [cat, setCat] = useState('all'), [st, setSt] = useState('all'), [arch, setArch] = useState(false);
+  const [selectedMonth, setSelectedMonth] = useState(curKey);
   const [form, setForm] = useState<Student | {} | null>(null); const [ask, setAsk] = useState<Ask | null>(null);
   const rows = useMemo(() => {
-    const pm = Object.fromEntries(db.payments.filter(p => p.key === curKey).map(p => [p.studentId, p]));
+    const pm = Object.fromEntries(db.payments.filter(p => p.key === selectedMonth).map(p => [p.studentId, p]));
     const qq = q.trim().toLowerCase();
     return db.students.filter(s => s.active !== arch).map(s => ({ s, p: pm[s.id] })).filter(({ s, p }) =>
       (!qq || s.name.toLowerCase().includes(qq) || s.phone.replace(/\s/g, '').includes(qq.replace(/\s/g, ''))) &&
       (lvl === 'all' || s.level === lvl) && (cat === 'all' || s.category === cat) && (st === 'all' || (p && statusOf(p, now) === st))
     ).sort((a, b) => a.s.name.localeCompare(b.s.name));
-  }, [db, q, lvl, cat, st, arch, curKey, now]);
-  const setPaid = (id: string, isPaid: boolean) => update(d => ({ ...d, payments: d.payments.map(x => x.id === id ? { ...x, isPaid, paidDate: isPaid ? new Date().toISOString() : null } : x) }));
+  }, [db, q, lvl, cat, st, arch, selectedMonth, now]);
+  const setPaid = (student: Student, isPaid: boolean) => update(d => {
+    const existing = d.payments.find(p => p.studentId === student.id && p.key === selectedMonth);
+    if (existing) return { ...d, payments: d.payments.map(x => x.id === existing.id ? { ...x, isPaid, paidDate: isPaid ? new Date().toISOString() : null } : x) };
+    if (!isPaid) return d;
+    const [year, month] = selectedMonth.split('-').map(Number);
+    return { ...d, payments: [...d.payments, { id: uid(), studentId: student.id, key: selectedMonth, year, month, amount: student.fee, isPaid: true, paidDate: new Date().toISOString() }] };
+  });
+  const monthLabel = new Date(+selectedMonth.slice(0, 4), +selectedMonth.slice(5) - 1).toLocaleString('en', { month: 'long', year: 'numeric' });
   const sel = 'min-h-[38px] flex-1 rounded-xl border border-slate-200 bg-white px-2 text-xs sm:text-sm';
   return <div className="space-y-3">
+    <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-2">
+      <span className="text-xs font-semibold text-slate-600 sm:text-sm">Payment month</span>
+      <input aria-label="Payment month" className="ml-auto min-h-9 rounded-lg border border-slate-200 px-2 text-sm font-semibold text-slate-800" type="month" value={selectedMonth} max={curKey} onChange={e => e.target.value && setSelectedMonth(e.target.value)} />
+    </div>
     <div className="flex gap-2"><input className={inp + ' !mt-0 flex-1'} placeholder="Search name or phone" value={q} onChange={e => setQ(e.target.value)} /><Btn v="solid" onClick={() => setForm({})}>+ Add</Btn></div>
     <div className="flex gap-2 flex-wrap">
       <select className={sel} value={lvl} onChange={e => setLvl(e.target.value)}><option value="all">All levels</option><option value="first">First</option><option value="second">Second</option></select>
@@ -42,10 +54,20 @@ export default function Students() {
         <span className="h-1 w-1 shrink-0 rounded-full bg-slate-300" />
         <span className="shrink-0 font-semibold text-slate-700">{s.fee} EGP</span>
       </div>
+      <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2">
+        <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Paid months</div>
+        {(() => {
+          const paidMonths = db.payments.filter(x => x.studentId === s.id && x.isPaid).sort((a, b) => b.key.localeCompare(a.key));
+          return paidMonths.length
+            ? <div className="flex flex-wrap gap-1.5">{paidMonths.map(x => <span key={x.id} className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">{new Date(x.year, x.month - 1).toLocaleString('en', { month: 'short', year: 'numeric' })}</span>)}</div>
+            : <div className="text-xs text-slate-500">No paid months yet</div>;
+        })()}
+      </div>
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-        {p && (p.isPaid
-          ? <Btn className="h-9 min-h-9 !px-3" onClick={() => setAsk({ t: 'Undo payment?', x: `Mark ${s.name} as not paid this month. The payment date will be cleared.`, a: 'Undo payment', f: () => setPaid(p.id, false) })}>Undo payment</Btn>
-          : <Btn v="ok" className="h-9 min-h-9 !px-3" onClick={() => { setPaid(p.id, true); toast(s.name + ' marked as paid'); }}>Mark paid · {p.amount} EGP</Btn>)}
+        {p ? (p.isPaid
+          ? <Btn className="h-9 min-h-9 !px-3" onClick={() => setAsk({ t: 'Undo payment?', x: `Mark ${s.name} as not paid for ${monthLabel}. The payment date will be cleared.`, a: 'Undo payment', f: () => setPaid(s, false) })}>Undo payment</Btn>
+          : <Btn v="ok" className="h-9 min-h-9 !px-3" onClick={() => { setPaid(s, true); toast(s.name + ' marked as paid for ' + monthLabel); }}>Mark paid · {p.amount} EGP</Btn>)
+          : <Btn v="ok" className="h-9 min-h-9 !px-3" onClick={() => { setPaid(s, true); toast(s.name + ' marked as paid for ' + monthLabel); }}>Mark paid · {s.fee} EGP</Btn>}
         <Btn className="h-9 min-h-9 !px-3" onClick={() => setForm(s)}>Edit</Btn>
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2">
