@@ -1,10 +1,11 @@
 export type Level = 'first' | 'second';
 export type Category = 'general' | 'private';
-export type GroupId = 'first' | 'second-general' | 'second-private';
+export type GroupId = string;
+export interface Group { id: GroupId; label: string; fee: number }
 export type MonthKey = string; // "YYYY-MM"
 export interface Student {
   id: string; name: string; phone: string; level: Level; category: Category;
-  fee: number; active: boolean; start: MonthKey; from: MonthKey;
+  fee: number; active: boolean; start: MonthKey; from: MonthKey; groupId?: GroupId;
 }
 export interface Payment {
   id: string; studentId: string; key: MonthKey; year: number; month: number;

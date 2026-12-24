@@ -2,23 +2,36 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { Student } from '../types';
-import { feeFor } from '../config/pricing';
+import { getGroups, groupOf } from '../config/pricing';
 import { Btn, Modal, inp } from './ui';
 import { useApp } from '../context/AppContext';
 const schema = z.object({
   name: z.string().trim().min(2, 'Enter the student name.'),
   phone: z.string().refine(v => /^\d{8,15}$/.test(v.replace(/[\s\-+()]/g, '')), 'Enter a valid phone number.'),
-  level: z.enum(['first', 'second']), category: z.enum(['general', 'private']),
+  groupId: z.string().min(1, 'Choose a group.'),
 });
 type F = z.infer<typeof schema>;
-export type StudentInput = F & { fee: number };
+export type StudentInput = F & { fee: number; level: 'first' | 'second'; category: 'general' | 'private' };
 export default function StudentForm({ student, onSave, onClose }: { student: Student | null; onSave: (v: StudentInput) => void; onClose: () => void }) {
   const { db } = useApp();
-  const { register, handleSubmit, watch, formState: { errors } } = useForm<F>({ resolver: zodResolver(schema), defaultValues: student ?? { name: '', phone: '', level: 'first', category: 'general' } });
-  const level = watch('level'); const category = level === 'first' ? 'general' : watch('category');
-  const fee = feeFor(level, category);
+  const groups = getGroups(db.settings);
+  const initialGroup = student ? groupOf(student, groups) : groups[0]?.id;
+  const { register, handleSubmit, watch, formState: { errors } } = useForm<F>({
+    resolver: zodResolver(schema),
+    defaultValues: { name: student?.name ?? '', phone: student?.phone ?? '', groupId: initialGroup ?? '' },
+  });
+  const groupId = watch('groupId');
+  const group = groups.find(g => g.id === groupId);
+  const fee = group?.fee ?? 0;
+  const isDefaultGroup = groupId === 'first' || groupId === 'second-general' || groupId === 'second-private';
+  const level = !isDefaultGroup
+    ? (student?.level ?? 'second')
+    : (groupId === 'first' ? 'first' : 'second');
+  const category = !isDefaultGroup
+    ? (student?.category ?? 'general')
+    : (groupId === 'second-private' ? 'private' : 'general');
   return <Modal title={student ? 'Edit student' : 'Add student'} onClose={onClose}>
-    <form onSubmit={handleSubmit(v => onSave({ ...v, category, name: v.name.trim(), fee }))} noValidate className="space-y-3.5">
+    <form onSubmit={handleSubmit(v => onSave({ ...v, level, category, name: v.name.trim(), fee }))} noValidate className="space-y-3.5">
       <label className="block text-sm font-semibold text-slate-700">
         Student name
         <input className={inp + ' placeholder:text-slate-400'} placeholder="Enter student name" {...register('name')} />
@@ -30,19 +43,12 @@ export default function StudentForm({ student, onSave, onClose }: { student: Stu
         {errors.phone && <span className="mt-1 block text-xs font-medium text-red-600">{errors.phone.message}</span>}
       </label>
       <label className="block text-sm font-semibold text-slate-700">
-        Educational level
-        <select className={inp + ' cursor-pointer appearance-none'} {...register('level')}>
-          <option value="first">First Secondary</option>
-          <option value="second">Second Secondary</option>
+        Group
+        <select className={inp + ' cursor-pointer appearance-none'} {...register('groupId')}>
+          {groups.map(g => <option key={g.id} value={g.id}>{g.label} - {g.fee} EGP/month</option>)}
         </select>
+        {errors.groupId && <span className="mt-1 block text-xs font-medium text-red-600">{errors.groupId.message}</span>}
       </label>
-      {level === 'second' && <label className="block text-sm font-semibold text-slate-700">
-        Category
-        <select className={inp + ' cursor-pointer appearance-none'} {...register('category')}>
-          <option value="general">General</option>
-          <option value="private">Private</option>
-        </select>
-      </label>}
       {student && <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
         <div className="mb-2 text-sm font-semibold text-slate-700">Paid months</div>
         {(() => {
