@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { PRICING, groupOf } from '../config/pricing';
+import { getGroups, groupOf } from '../config/pricing';
 import { statusOf } from '../lib/payment-status';
 import { uid } from '../lib/dates';
 import type { Student } from '../types';
@@ -20,6 +20,7 @@ export default function Students() {
       (lvl === 'all' || s.level === lvl) && (cat === 'all' || s.category === cat) && (st === 'all' || (p && statusOf(p, now) === st))
     ).sort((a, b) => a.s.name.localeCompare(b.s.name));
   }, [db, q, lvl, cat, st, arch, selectedMonth, now]);
+  const groups = getGroups(db.settings);
   const setPaid = (student: Student, isPaid: boolean) => update(d => {
     const existing = d.payments.find(p => p.studentId === student.id && p.key === selectedMonth);
     if (existing) return { ...d, payments: d.payments.map(x => x.id === existing.id ? { ...x, isPaid, paidDate: isPaid ? new Date().toISOString() : null } : x) };
@@ -50,7 +51,7 @@ export default function Students() {
         {p ? <Badge s={statusOf(p, now)} /> : <span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-500">No record</span>}
       </div>
       <div className="mt-2 flex items-center gap-2 text-xs text-slate-500 sm:text-sm">
-        <span className="min-w-0 truncate">{PRICING[groupOf(s)].label}</span>
+        <span className="min-w-0 truncate">{groups.find(g => g.id === groupOf(s, groups))?.label ?? 'Unassigned'}</span>
         <span className="h-1 w-1 shrink-0 rounded-full bg-slate-300" />
         <span className="shrink-0 font-semibold text-slate-700">{s.fee} EGP</span>
       </div>
@@ -77,7 +78,14 @@ export default function Students() {
       </div>
     </article>)}</div>
     {form && <StudentForm student={'id' in form ? form : null} onClose={() => setForm(null)} onSave={v => {
-      if ('id' in form) { const id = form.id; update(d => ({ ...d, students: d.students.map(x => x.id === id ? { ...x, ...v } : x) })); }
+      if ('id' in form) {
+        const id = form.id;
+        update(d => ({
+          ...d,
+          students: d.students.map(x => x.id === id ? { ...x, ...v } : x),
+          payments: d.payments.map(p => p.studentId === id && !p.isPaid && p.key >= curKey ? { ...p, amount: v.fee } : p),
+        }));
+      }
       else update(d => ({ ...d, students: [...d.students, { id: uid(), ...v, active: true, start: curKey, from: curKey }] }));
       toast('id' in form ? 'Student updated' : 'Student added'); setForm(null);
     }} />}
