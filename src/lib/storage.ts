@@ -9,6 +9,7 @@ export const DbSchema = z.object({
     id: z.string().min(1), name: z.string().trim().min(1), phone: z.string(),
     level: z.enum(['first', 'second']), category: z.enum(['general', 'private']),
     fee: z.number().min(0), active: z.boolean(), start: month, from: month,
+    groupId: z.string().optional(),
   })),
   payments: z.array(z.object({
     id: z.string().min(1), studentId: z.string(), key: month, year: z.number(), month: z.number(),
